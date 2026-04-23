@@ -38,16 +38,29 @@ function jw_deferred_tracking_active() {
 /**
  * Register Customizer section + controls.
  */
-add_action( 'customize_register', 'jw_deferred_tracking_customize' );
+// Priority 20 so this fires AFTER the parent theme's default-priority (10)
+// customize_register callback. WordPress loads child theme functions.php
+// BEFORE parent theme's, so without this our hook would run before the
+// parent has registered htc_header_box_panel and we'd fall back to root.
+add_action( 'customize_register', 'jw_deferred_tracking_customize', 20 );
 function jw_deferred_tracking_customize( $wp_customize ) {
-	$wp_customize->add_section(
-		'jw_deferred_tracking',
-		array(
-			'title'       => __( 'Deferred Tracking', 'elementor-hello-theme-child' ),
-			'priority'    => 35,
-			'description' => __( 'Defer Google Tag Manager, Google Analytics, and other tracking scripts to load from the footer after the page has finished painting. Improves LCP and Core Web Vitals. Leaves tracking data intact.', 'elementor-hello-theme-child' ),
-		)
+	// Nest inside the Jello parent theme's "Header Hooks" panel when available
+	// (alongside Google Analytics / GTM / Microsoft Clarity sections). Falls
+	// back to root-level when the panel doesn't exist (e.g. on a different
+	// parent theme).
+	$parent_panel  = 'htc_header_box_panel';
+	$use_panel     = (bool) $wp_customize->get_panel( $parent_panel );
+	$section_args  = array(
+		'title'       => __( 'Deferred Tracking', 'elementor-hello-theme-child' ),
+		'description' => __( 'Defer Google Tag Manager, Google Analytics, and other tracking scripts to load from the footer after the page has finished painting. Improves LCP and Core Web Vitals. Leaves tracking data intact.', 'elementor-hello-theme-child' ),
 	);
+	if ( $use_panel ) {
+		$section_args['panel']    = $parent_panel;
+		$section_args['priority'] = 100;
+	} else {
+		$section_args['priority'] = 35;
+	}
+	$wp_customize->add_section( 'jw_deferred_tracking', $section_args );
 
 	$wp_customize->add_setting(
 		'jw_defer_google_enable',
